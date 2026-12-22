@@ -32,15 +32,31 @@ it('changeVersionRange', () => {
   expect(changeVersionRange('not-a-range', 'minor')).toBeNull()
 })
 
+it('getVersionRangePrefix with * and X wildcards', () => {
+  expect(getVersionRangePrefix('4.*')).toBe('^')
+  expect(getVersionRangePrefix('4.X')).toBe('^')
+  expect(getVersionRangePrefix('4.4.*')).toBe('~')
+  expect(getVersionRangePrefix('4.4.X')).toBe('~')
+  expect(getVersionRangePrefix('X')).toBe('*')
+  expect(getPrefixedVersion('4.*', '4.4.3')).toBe('^4.4.3')
+})
+
 it('getPrefixedVersion preserves upper bound on bounded comparator ranges when target satisfies it', () => {
   expect(getPrefixedVersion('>=6.0.0 <7.0.0', '6.3.2')).toBe('>=6.3.2 <7.0.0')
+  expect(getPrefixedVersion('>= 6.0.0 < 7.0.0', '6.3.2')).toBe('>=6.3.2 <7.0.0')
   expect(getPrefixedVersion('>=2.0.0 <=2.1.0', '2.1.0')).toBe('>=2.1.0 <=2.1.0')
   expect(getPrefixedVersion('>1.0.0 <2.0.0', '1.5.0')).toBe('>1.5.0 <2.0.0')
+  // An exclusive lower bound hitting an inclusive upper bound promotes `>` to `>=`
+  // instead of producing an unsatisfiable range like `>2.1.0 <=2.1.0`
+  expect(getPrefixedVersion('>2.0.0 <=2.1.0', '2.1.0')).toBe('>=2.1.0 <=2.1.0')
+  // Prerelease targets still preserve the upper bound
+  expect(getPrefixedVersion('>=1.0.0-alpha.1 <2.0.0', '1.0.0-alpha.2')).toBe('>=1.0.0-alpha.2 <2.0.0')
   // When target exceeds the upper bound (e.g. major/latest mode), drop the old upper bound
   expect(getPrefixedVersion('>=6.0.0 <7.0.0', '7.8.6')).toBe('>=7.8.6')
-  // Unbounded ranges keep existing behavior
+  // Unbounded and union ranges keep existing behavior
   expect(getPrefixedVersion('>=6.0.0', '6.3.2')).toBe('>=6.3.2')
   expect(getPrefixedVersion('^6.0.0', '6.3.2')).toBe('^6.3.2')
+  expect(getPrefixedVersion('^1.0.0 || ^2.0.0', '2.3.0')).toBe('^2.3.0')
 })
 
 it('getMaxSatisfying', () => {
